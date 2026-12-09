@@ -34,7 +34,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
 $('#logout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); });
 
 async function showApp() { $('#app').hidden = false; await loadServers(); reloadAll(); }
-function reloadAll() { loadWhitelist(); loadProps(); startStatus(); startLogs(); loadBackups(); loadContentInfo(); loadInstalled(); loadIntegrations(); loadAudit(); loadUsers(); loadMcp(); loadNet(); measureWorld(); }
+function reloadAll() { loadConvite(); loadWhitelist(); loadProps(); startStatus(); startLogs(); loadBackups(); loadContentInfo(); loadInstalled(); loadIntegrations(); loadAudit(); loadUsers(); loadMcp(); loadNet(); measureWorld(); }
 
 // ---- atualização do sistema (craftbox-update) ----
 let updTimer;
@@ -100,7 +100,7 @@ document.addEventListener('click', async (e) => {
 });
 
 // ---- endereços pra entrar (IP da rede + IP do Tailscale, com a porta de cada servidor) ----
-const netAddr = { lan: '', ts: '' };
+const netAddr = { lan: '', ts: '', playit: '' };
 let lastServers = [];
 function addrChip(ip, port) {
   if (!ip || !port) return '';
@@ -318,7 +318,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   if (t.dataset.tab === 'console') refreshLogs(true);
   if (t.dataset.tab === 'integra') loadIntegrations();
   if (t.dataset.tab === 'config') loadUpdate();
-  if (t.dataset.tab === 'compat') loadWhitelist();
+  if (t.dataset.tab === 'compat') { loadWhitelist(); loadConvite(); }
 }));
 
 // ---- status ----
@@ -1053,6 +1053,69 @@ $('#bedrockBtn').addEventListener('click', async () => {
   msg.textContent = ok ? `✓ instalado: ${data.installed.join(', ')} — reinicie o servidor.` : ('erro: ' + (data.error || ''));
   btn.disabled = false; loadInstalled();
 });
+// ---- senha de convite ----
+function renderConvite(d) {
+  const card = $('#cvCard'); card.hidden = false;
+  $('#cvUnsupported').hidden = d.supported !== false;
+  $('#cvUnsupported').textContent = d.reason || '';
+  $('#cvBody').hidden = !d.supported;
+  if (!d.supported) return;
+  $('#cvToggle').checked = d.installed;
+  $('#cvOn').hidden = !d.installed;
+  $('#cvWl').hidden = !d.whitelist;
+  $('#cvPass').value = d.password || '';
+  $('#cvNicks').value = Object.entries(d.perNick || {}).map(([n, p]) => `${n} ${p}`).join('\n');
+  $('#cvClient').hidden = !d.clientMod;
+  fillConviteAddresses();
+}
+// Preenche os endereços sem apagar o que foi digitado pra este servidor.
+function fillConviteAddresses() {
+  const box = $('#cvAddr');
+  if (box.dataset.typedFor === currentServer && box.value.trim()) return;
+  const cur = (lastServers || []).find(x => x.id === currentServer) || (lastServers || []).find(x => x.selected);
+  const port = cur && cur.port;
+  // sem a porta o jogo tentaria a 25565, que pode ser outra
+  const list = port ? [netAddr.lan, netAddr.ts].filter(Boolean).map(ip => `${ip}:${port}`) : [];
+  if (netAddr.playit) list.push(netAddr.playit);
+  box.value = list.join(', ');
+}
+async function loadConvite() {
+  $('#cvMsg').textContent = '';
+  const r = await api('/api/convite');
+  if (!r.ok) { $('#cvCard').hidden = true; return; }
+  renderConvite(r.data);
+  const i = await api('/api/integrations');
+  netAddr.playit = (i.ok && i.data.playit && i.data.playit.address) || netAddr.playit || '';
+  fillConviteAddresses();
+}
+async function postConvite(action, body, done) {
+  const r = await api('/api/convite/' + action, { method: 'POST', body: JSON.stringify(body || {}) });
+  if (!r.ok) { toast(r.data.error || 'falhou', 'err'); return loadConvite(); }
+  renderConvite(r.data);
+  $('#cvMsg').textContent = done;
+}
+$('#cvToggle').addEventListener('change', (e) => {
+  $('#cvMsg').textContent = e.target.checked ? 'Baixando o Convite…' : '';
+  if (e.target.checked) postConvite('enable', {}, 'Ativado. Reinicie o servidor pra valer.');
+  else postConvite('disable', {}, 'Desativado. Reinicie o servidor pra valer.');
+});
+$('#cvAddr').addEventListener('input', (e) => { e.target.dataset.typedFor = currentServer; });
+$('#cvSave').addEventListener('click', () => {
+  const perNick = {};
+  for (const line of $('#cvNicks').value.split('\n')) {
+    const m = line.trim().match(/^(\S+)\s+(.+)$/);
+    if (m) perNick[m[1]] = m[2];
+    else if (line.trim()) return toast(`Faltou a senha em: ${line.trim()}`, 'err');
+  }
+  postConvite('save', { password: $('#cvPass').value, perNick }, 'Salvo. Vale já no próximo login, sem reiniciar.');
+});
+$('#cvDownload').addEventListener('click', () => {
+  const q = new URLSearchParams({ addresses: $('#cvAddr').value });
+  if (currentServer) q.set('server', currentServer);
+  if (!$('#cvAddr').value.trim()) return toast('Informe pelo menos um endereço.', 'err');
+  location.href = '/api/convite/client?' + q;
+});
+
 $('#authBtn').addEventListener('click', async () => {
   const btn = $('#authBtn'), msg = $('#authMsg');
   btn.disabled = true; msg.textContent = 'instalando o plugin de login…';
@@ -1354,6 +1417,7 @@ async function loadNet() {
   const { ok, data } = await api('/api/net');
   if (!ok) { box.textContent = 'não consegui ler a rede.'; wbox.innerHTML = ''; return; }
   netAddr.lan = String(data.ip || '').split(/[\s,]+/)[0] || '';
+  fillConviteAddresses();
   renderJoin(); renderServersOverview(lastServers);
   const parts = [data.ip ? `IP: <code>${esc(data.ip)}</code>` : 'sem IP'];
   if (data.ssid) parts.push(`Wi-Fi: <b>${esc(data.ssid)}</b>`);

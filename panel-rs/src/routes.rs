@@ -200,6 +200,7 @@ fn acts_on_server(p: &str, m: &str) -> bool {
     matches!(p, "/api/power" | "/api/rcon" | "/api/content/install" | "/api/content/upload" | "/api/content/toggle"
         | "/api/modpacks/manual-upload" | "/api/backups/restore")
         || p.starts_with("/api/compat/")
+        || p.starts_with("/api/convite")
         || (write && matches!(p, "/api/properties" | "/api/backups" | "/api/content/installed"))
 }
 
@@ -637,6 +638,50 @@ fn route(st: &State, cfg: &Map, req: &Request, rc: &ReqCtx, cookie: &str) -> Res
         }
         content::write_manifest(s, &man);
         return Ok(json(200, &obj! { "ok" => true }));
+    }
+
+    // ================= senha de convite =================
+    if p == "/api/convite" && m == "GET" {
+        return Ok(json(200, &crate::convite::status(cfg, s)));
+    }
+    if p.starts_with("/api/convite/") && m == "POST" {
+        let b = read_body(req);
+        let (r, act) = match &p[13..] {
+            "enable" => (crate::convite::enable(cfg, s), "convite-ativar"),
+            "disable" => (crate::convite::disable(cfg, s), "convite-desativar"),
+            "save" => {
+                let pass = jsutil::to_string_or_empty(destr(&b, "password")?);
+                (crate::convite::save(cfg, s, &pass, destr(&b, "perNick")?), "convite-senha")
+            }
+            _ => return Ok(err(404, "rota inexistente")),
+        };
+        return Ok(match r {
+            Ok(v) => {
+                audit::audit(cfg, &who, act, &s.name_str());
+                json(200, &v)
+            }
+            Err(e) => err(400, &e),
+        });
+    }
+    if p == "/api/convite/client" && m == "GET" {
+        let addr = req.query_get("addresses").unwrap_or_default();
+        return Ok(match crate::convite::client_zip(cfg, s, &addr) {
+            Ok((file, size)) => {
+                audit::audit(cfg, &who, "convite-baixar", &s.name_str());
+                let safe: String = s.id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
+                Response {
+                    status: 200,
+                    headers: vec![
+                        ("Content-Type".into(), "application/zip".into()),
+                        ("Content-Length".into(), size.to_string()),
+                        ("Content-Disposition".into(), format!("attachment; filename=\"{}-convite.zip\"", safe)),
+                    ],
+                    body: Vec::new(),
+                    stream: Some(file),
+                }
+            }
+            Err((code, e)) => err(code, &e),
+        });
     }
 
     // ================= compatibilidade =================

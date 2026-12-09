@@ -15,6 +15,7 @@ mod audit;
 mod auth;
 mod config;
 mod content;
+mod convite;
 mod crypto;
 mod ctx;
 mod diag;

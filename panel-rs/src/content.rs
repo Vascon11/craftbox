@@ -581,7 +581,7 @@ pub fn install_bedrock(cfg: &Map, s: &Srv) -> Result<Value, String> {
 }
 
 /// `ghLatestAsset(repo, match)`: primeiro asset da última release que casa com o filtro
-fn gh_latest_asset(repo: &str, is_match: impl Fn(&str) -> bool) -> Result<String, String> {
+pub(crate) fn gh_latest_asset(repo: &str, is_match: impl Fn(&str) -> bool) -> Result<String, String> {
     let rel = net::get_json(&format!("https://api.github.com/repos/{}/releases/latest", repo))?;
     rel.get("assets")
         .and_then(|a| a.as_arr())

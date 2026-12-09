@@ -354,6 +354,28 @@
           <div id="wlList" style="margin-top:.7rem"></div>
           <div id="wlMsg" class="muted small" style="margin-top:.4rem"></div>
         </div>
+        <div class="card" id="cvCard" hidden>
+          <h3>Senha de convite</h3>
+          <p class="muted small" style="margin-top:.6rem">Só entra quem tiver a senha, conta pirata ou original. Não muda o modo online/offline. Em <b>NeoForge</b> os amigos instalam o mod (baixe o zip abaixo); em <b>Paper</b> não instalam nada: o jogo abre uma janela pedindo a senha.</p>
+          <div id="cvUnsupported" class="muted small" style="margin-top:.6rem" hidden></div>
+          <div id="cvBody">
+            <label class="switch"><input type="checkbox" id="cvToggle"><span>Exigir senha de convite</span></label>
+            <div id="cvOn" hidden>
+              <div id="cvWl" class="intg-note warn small" style="margin-top:.6rem" hidden>A <b>whitelist está ativada</b>: ela barra o amigo antes de a senha ser pedida. Pra a senha ser o único controle, desligue a whitelist acima.</div>
+              <label class="small" style="display:block;margin-top:.7rem">Senha dos amigos</label>
+              <div class="row"><input id="cvPass" maxlength="128" style="flex:1" autocomplete="off"></div>
+              <label class="small" style="display:block;margin-top:.7rem">Senha própria por nick (opcional, uma por linha: <code>nick senha</code>). Use pra quem é OP.</label>
+              <textarea id="cvNicks" rows="2" style="width:100%" spellcheck="false"></textarea>
+              <div class="row" style="margin-top:.5rem"><button id="cvSave" class="ok">Salvar senha</button></div>
+              <div id="cvClient" style="margin-top:.9rem" hidden>
+                <label class="small" style="display:block">Endereços que o botão "Entrar" vai tentar, em ordem (separados por vírgula)</label>
+                <div class="row"><input id="cvAddr" style="flex:1" spellcheck="false"></div>
+                <div class="row" style="margin-top:.5rem"><button id="cvDownload" class="ghost">Baixar zip pros amigos</button></div>
+              </div>
+            </div>
+          </div>
+          <div id="cvMsg" class="muted small" style="margin-top:.5rem"></div>
+        </div>
         <div class="card">
           <h3>Minecraft "pirata" (modo offline)</h3>
           <p class="muted small" style="margin-top:.6rem">Permite amigos <b>sem conta premium</b> entrarem. ⚠ Desliga a verificação de conta: qualquer um pode usar qualquer nick e o servidor fica mais exposto. Use só em rede privada / Tailscale.</p>
