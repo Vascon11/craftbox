@@ -22,6 +22,7 @@ CB_PACKAGES=(
   jre-openjdk-headless jre21-openjdk-headless jre17-openjdk-headless jre8-openjdk-headless
   git tmux nano vim htop jq curl wget which unzip
   msr-tools
+  avahi       # anuncia a máquina na rede de casa como craftbox.local
   tailscale   # VPN entre amigos (o painel liga/desliga pelo sudoers)
 )
 
@@ -102,6 +103,8 @@ User=minecraft
 Group=minecraft
 WorkingDirectory=/opt/craftbox-panel
 ExecStart=$(cb_panel_exec)
+# porta 80 também, pra abrir como http://craftbox.local
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 Restart=on-failure
 RestartSec=5
 [Install]
@@ -131,6 +134,13 @@ SUDO
   fi
   install -m440 "$tmp" "$f"
   rm -f "$tmp"
+}
+
+# nome na rede (mDNS): http://craftbox.local, sem mudar o hostname da máquina
+cb_setup_mdns() {
+  local c="${CB_ROOT:-}/etc/avahi/avahi-daemon.conf"
+  [ -f "$c" ] && sed -i 's/^#\?host-name=.*/host-name=craftbox/' "$c"
+  return 0
 }
 
 cb_write_system_files() {

@@ -189,6 +189,9 @@ if $PKGS; then
     declare -F cb_java_default_newest >/dev/null && cb_java_default_newest
     # daemon do Tailscale ligado (sem login ele fica parado; o painel faz o "tailscale up")
     systemctl is-enabled tailscaled >/dev/null 2>&1 || systemctl enable --now tailscaled >/dev/null 2>&1 || true
+    # craftbox.local na rede de casa
+    declare -F cb_setup_mdns >/dev/null && cb_setup_mdns
+    systemctl is-enabled avahi-daemon >/dev/null 2>&1 || systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
     # kernel novo instalado ≠ kernel rodando → precisa reiniciar pra valer
     kpkg=$(pacman -Q linux 2>/dev/null | awk '{print $2}' | sed 's/\.arch/-arch/')
     [ -n "$kpkg" ] && [[ "$(uname -r)" != "$kpkg"* ]] && REBOOT=true

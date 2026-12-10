@@ -97,7 +97,7 @@ fn send_json(s: &mut impl Write, body: &str) -> std::io::Result<()> {
 }
 
 /// Atende uma conexão. Devolve o nick quando alguém tentou ENTRAR.
-fn attend(s: &mut TcpStream, motd: &str, max_players: i64) -> Option<String> {
+fn attend(s: &mut TcpStream, motd: &str, max_players: i64, favicon: Option<String>) -> Option<String> {
     let hs = read_packet(s)?; // um ping antigo (0xFE) não passa daqui
     let mut r = &hs[..];
     if read_varint(&mut r)? != 0 {
@@ -113,6 +113,7 @@ fn attend(s: &mut TcpStream, motd: &str, max_players: i64) -> Option<String> {
                 "version" => obj!{ "name" => "dormindo", "protocol" => protocol as f64 },
                 "players" => obj!{ "max" => max_players as f64, "online" => 0.0 },
                 "description" => obj!{ "text" => format!("{}\n§7Dormindo... entre para acordar", motd) },
+                "favicon" => favicon.map(Value::from).unwrap_or(Value::Undef),
             };
             send_json(s, &json::stringify(&status)).ok()?;
             let ping = read_packet(s)?;
@@ -217,13 +218,14 @@ fn accept_all(cfg: &Map) {
             let text = |k: &str| props.get(k).map(|v| jsutil::to_string(Some(v))).unwrap_or_default();
             let (motd, max) = (motd_line(&text("motd")), text("max-players").parse().unwrap_or(20));
             let service = service.clone();
+            let favicon = crate::icon::data_url(&s.dir);
             HANDLERS.fetch_add(1, Ordering::Relaxed);
             std::thread::spawn(move || {
                 let t = Some(Duration::from_secs(5));
                 let _ = conn.set_nonblocking(false);
                 let _ = conn.set_read_timeout(t);
                 let _ = conn.set_write_timeout(t);
-                if let Some(nick) = attend(&mut conn, &motd, max) {
+                if let Some(nick) = attend(&mut conn, &motd, max, favicon) {
                     WAKE.lock().unwrap().push((service, nick));
                 }
                 HANDLERS.fetch_sub(1, Ordering::Relaxed);
@@ -385,7 +387,7 @@ mod tests {
             read_string(&mut r).unwrap()
         });
         let (mut conn, _) = l.accept().unwrap();
-        let nick = attend(&mut conn, "Meu server", 10);
+        let nick = attend(&mut conn, "Meu server", 10, None);
         (nick, client.join().unwrap())
     }
 

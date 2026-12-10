@@ -21,6 +21,7 @@ mod ctx;
 mod diag;
 mod dockerinit;
 mod http;
+mod icon;
 mod integrations;
 mod json;
 mod jsutil;
@@ -217,5 +218,15 @@ fn main() {
     let auth_state = st.clone();
     http::set_upload_auth(move |cookie| auth::is_authed(&auth_state.cfg(), cookie));
     let handler_state = st.clone();
-    http::serve(listener, Arc::new(move |req: &http::Request| routes::handle(&handler_state, req)));
+    let handler: Arc<http::Handler> = Arc::new(move |req: &http::Request| routes::handle(&handler_state, req));
+    // também na porta 80, pra abrir como http://craftbox.local (a unit dá a permissão;
+    // sem ela, ou com a porta ocupada, segue só na porta configurada)
+    if port != 80 {
+        if let Ok(l) = TcpListener::bind((host.as_str(), 80)) {
+            println!("craftbox-panel ouvindo também na porta 80");
+            let h = handler.clone();
+            std::thread::spawn(move || http::serve(l, h));
+        }
+    }
+    http::serve(listener, handler);
 }

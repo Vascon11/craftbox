@@ -923,6 +923,7 @@ ISSUE
   # a mesma que o craftbox-update usa depois
   CB_ROOT=/mnt cb_write_units
   CB_ROOT=/mnt cb_write_sudoers || fail "sudoers do painel inválido"
+  CB_ROOT=/mnt cb_setup_mdns
 
   # configuração dentro do chroot (só valores já validados; senhas vão por stdin, fora do script)
   cat > /mnt/root/chroot-setup.sh <<CHROOT
@@ -948,7 +949,7 @@ chown -R minecraft:minecraft /srv/minecraft
 find /srv/minecraft -name '*.sh' -exec chmod +x {} +
 mkdir -p /var/lib/systemd/linger && touch /var/lib/systemd/linger/minecraft
 
-systemctl enable NetworkManager sshd systemd-timesyncd tailscaled
+systemctl enable NetworkManager sshd systemd-timesyncd tailscaled avahi-daemon
 $([ -n "$SRVID" ] && printf 'systemctl enable minecraft@%s mc-backup@%s.timer' "$SRVID" "$SRVID")
 [ -d /opt/craftbox-panel ] && systemctl enable craftbox-panel || true
 if [ "$OPTIMIZE" = "true" ] && [ -f /etc/systemd/system/craftbox-bdprochot.service ]; then

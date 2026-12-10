@@ -201,7 +201,7 @@ fn acts_on_server(p: &str, m: &str) -> bool {
         | "/api/modpacks/manual-upload" | "/api/backups/restore")
         || p.starts_with("/api/compat/")
         || p.starts_with("/api/convite")
-        || (write && matches!(p, "/api/power-auto" | "/api/properties" | "/api/backups" | "/api/content/installed"))
+        || (write && matches!(p, "/api/server-icon" | "/api/power-auto" | "/api/properties" | "/api/backups" | "/api/content/installed"))
 }
 
 /// Depois disso sem o RCON responder, "iniciando" vira "sem resposta".
@@ -335,6 +335,19 @@ fn route(st: &State, cfg: &Map, req: &Request, rc: &ReqCtx, cookie: &str) -> Res
             intg::maybe_start_tunnels(exec, cfg, s);
         }
         return Ok(run_json(r.code == 0, r.output()));
+    }
+    if p == "/api/server-icon" && m == "GET" {
+        return Ok(json(200, &obj! { "icon" => crate::icon::data_url(&s.dir).map(Value::from).unwrap_or(Value::Null) }));
+    }
+    if p == "/api/server-icon" && m == "PUT" {
+        let b = read_body(req);
+        let data = jsutil::to_string_or_empty(b.get("icon"));
+        let png = data.strip_prefix("data:image/png;base64,").and_then(crate::icon::decode).filter(|p| crate::icon::valid(p));
+        let Some(png) = png else { return Ok(err(400, "a imagem precisa ser um PNG de 64×64")) };
+        let path = crate::icon::path(&s.dir);
+        std::fs::write(&path, png).map_err(|e| jsutil::fs_err(&e, "open", &path))?;
+        audit::audit(cfg, &who, "icone", &s.name_str());
+        return Ok(json(200, &obj! { "ok" => true }));
     }
     if p == "/api/power-auto" && m == "GET" {
         return Ok(json(200, &crate::sleep::settings(cfg, s)));

@@ -55,6 +55,10 @@
         <span class="lbl">Mods</span>
       </button>
     </div>
+      <button class="tab" data-tab="visual">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        <span class="lbl">Personalizar</span>
+      </button>
       <button class="tab" data-tab="config">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
         <span class="lbl">Configuração</span>
@@ -234,6 +238,29 @@
         </div>
       </section>
 
+      <!-- ============ PERSONALIZAR ============ -->
+      <section id="visual" class="panel" hidden>
+        <div class="card" id="motdCard">
+          <div class="row spread">
+            <h3>Como o servidor aparece na lista</h3>
+            <button id="motdSave" class="ok">Salvar texto</button>
+          </div>
+          <p class="muted small" style="margin-top:.6rem">A imagem e o texto (MOTD) que aparecem na tela de Multijogador. Selecione um trecho e clique numa cor ou estilo. Clique no quadrado da prévia pra trocar a imagem (qualquer foto serve). Vale depois de reiniciar o servidor.</p>
+          <div class="motd-preview">
+            <label class="motd-icon" title="Trocar a imagem do servidor"><img id="motdIcon" alt="" hidden><span id="motdIconNone">⛏</span><input type="file" id="motdIconFile" accept="image/*" hidden></label>
+            <div class="motd-body">
+              <div class="motd-top"><span id="motdName">Servidor</span><span class="motd-players">0/<span id="motdMax">20</span> ▂▄▆█</span></div>
+              <div id="motdView" class="motd-lines"></div>
+            </div>
+          </div>
+          <div class="row"><button id="motdIconPick" class="ghost sm" type="button">🖼 Trocar imagem</button><button id="motdRestart" class="ghost sm" type="button">⟳ Reiniciar o servidor pra aplicar</button></div>
+          <div id="motdColors" class="motd-tools"></div>
+          <div id="motdStyles" class="motd-tools"></div>
+          <textarea id="motdText" rows="2" spellcheck="false" placeholder="&amp;a&amp;lMeu servidor&#10;&amp;7Venha jogar!"></textarea>
+          <div id="motdMsg" class="muted small"></div>
+        </div>
+      </section>
+
       <!-- ============ CONFIG ============ -->
       <section id="config" class="panel" hidden>
         <div class="card">
@@ -295,24 +322,6 @@
           <p class="muted small" style="margin:.3rem 0 0">O servidor desliga e libera o computador. Quando alguém tenta entrar ele acorda: a pessoa recebe um aviso e entra de novo cerca de 1 minuto depois.</p>
           <label class="small" style="display:block;margin-top:.8rem"><input type="checkbox" id="pwrBoot"> <b>Ligar junto com o computador</b> (o túnel vai junto)</label>
           <div id="pwrState" class="small" style="margin-top:.6rem"></div>
-        </div>
-        <div class="card" id="motdCard">
-          <div class="row spread">
-            <h3>Mensagem do servidor (MOTD)</h3>
-            <button id="motdSave" class="ok">Salvar</button>
-          </div>
-          <p class="muted small" style="margin-top:.6rem">É o texto que aparece na lista de Multijogador. Selecione um trecho e clique numa cor ou estilo. Vale depois de reiniciar o servidor.</p>
-          <div class="motd-preview">
-            <div class="motd-icon">⛏</div>
-            <div class="motd-body">
-              <div class="motd-top"><span id="motdName">Servidor</span><span class="motd-players">0/<span id="motdMax">20</span> ▂▄▆█</span></div>
-              <div id="motdView" class="motd-lines"></div>
-            </div>
-          </div>
-          <div id="motdColors" class="motd-tools"></div>
-          <div id="motdStyles" class="motd-tools"></div>
-          <textarea id="motdText" rows="2" spellcheck="false" placeholder="&amp;a&amp;lMeu servidor&#10;&amp;7Venha jogar!"></textarea>
-          <div id="motdMsg" class="muted small"></div>
         </div>
         <div class="card" id="propsCard">
           <div class="row spread">

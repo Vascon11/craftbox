@@ -184,7 +184,7 @@ async function loadServers() {
 let noServers = false;
 function applyLoaderUi(loader) {
   const pk = loader === 'pumpkin';
-  const hide = { conteudo: pk || noServers, compat: pk || noServers, console: noServers, backups: noServers };
+  const hide = { visual: pk || noServers, conteudo: pk || noServers, compat: pk || noServers, console: noServers, backups: noServers };
   Object.entries(hide).forEach(([t, h]) => {
     const b = document.querySelector(`.tab[data-tab="${t}"]`);
     if (!b) return;
@@ -319,6 +319,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   if (t.dataset.tab === 'console') refreshLogs(true);
   if (t.dataset.tab === 'integra') loadIntegrations();
   if (t.dataset.tab === 'config') loadUpdate();
+  if (t.dataset.tab === 'visual') loadProps();
   if (t.dataset.tab === 'compat') { loadWhitelist(); loadConvite(); }
 }));
 
@@ -471,6 +472,7 @@ async function loadProps() {
   propsCache = data.properties || {};
   renderProps();
   motdLoad();
+  iconLoad();
   powerLoad();
 }
 function renderProps() {
@@ -549,6 +551,38 @@ $('#pwrSave')?.addEventListener('click', async () => {
   const r = await api('/api/power-auto', { method: 'PUT', body: JSON.stringify({ sleep: $('#pwrSleep').checked, minutes: Number($('#pwrMinutes').value), autostart: $('#pwrBoot').checked }) });
   if (r.ok) powerShow(r.data);
   toast(r.ok ? 'Salvo.' : (r.data.error || 'erro'), r.ok ? undefined : 'err');
+});
+
+// ---- imagem do servidor (server-icon.png) ----
+function iconShow(src) {
+  const img = $('#motdIcon'); if (!img) return;
+  img.hidden = !src; $('#motdIconNone').hidden = !!src;
+  if (src) img.src = src;
+}
+async function iconLoad() {
+  const r = await api('/api/server-icon');
+  if (r.ok) iconShow(r.data.icon);
+}
+$('#motdIconFile')?.addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { return toast('não consegui abrir essa imagem', 'err'); }
+  // recorta o quadrado do meio e reduz pra 64×64, que é o que o Minecraft aceita
+  const lado = Math.min(bmp.width, bmp.height);
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+  c.getContext('2d').drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, 64, 64);
+  const icon = c.toDataURL('image/png');
+  const r = await api('/api/server-icon', { method: 'PUT', body: JSON.stringify({ icon }) });
+  if (r.ok) iconShow(icon);
+  toast(r.ok ? 'Imagem salva — reinicie o servidor pra aplicar.' : (r.data.error || 'erro'), r.ok ? undefined : 'err');
+});
+
+$('#motdIconPick')?.addEventListener('click', () => $('#motdIconFile').click());
+$('#motdRestart')?.addEventListener('click', async () => {
+  if (!confirm('Reiniciar o servidor agora? Quem estiver jogando é desconectado.')) return;
+  const r = await api('/api/power', { method: 'POST', body: JSON.stringify({ action: 'restart' }) });
+  toast(r.ok ? 'Reiniciando…' : (r.data.error || 'erro'), r.ok ? undefined : 'err');
 });
 
 // ---- editor de MOTD ----
