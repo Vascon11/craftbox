@@ -31,6 +31,12 @@ cb_java_default_newest() {
   local newest
   newest=$(archlinux-java status 2>/dev/null | grep -o 'java-[0-9]*-openjdk' | sort -t- -k2 -n | tail -1)
   [ -n "$newest" ] && archlinux-java set "$newest" >/dev/null 2>&1
+  # Esta função roda logo depois do pacman, inclusive no updater da rc10, que
+  # ainda não conhece o avahi: sem isto o craftbox.local só valeria na 2ª atualização.
+  if [ -z "${CB_ROOT:-}" ] && command -v avahi-daemon >/dev/null 2>&1; then
+    cb_setup_mdns
+    systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
+  fi
   return 0
 }
 
