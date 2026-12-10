@@ -287,12 +287,16 @@
         </div>
         <div class="card" id="updCard" hidden>
           <div class="row spread">
-            <h3>Atualização do craftbox</h3>
+            <h3>Atualizações</h3>
             <button id="updCheck" class="ghost sm">Verificar</button>
           </div>
           <p class="muted small" style="margin-top:.6rem">Sincroniza esta máquina com a versão mais nova publicada no GitHub: painel, scripts, configurações do sistema e pacotes do Arch. Os servidores e mundos não são tocados nem reiniciados.</p>
           <div id="updInfo" class="small" style="margin:.5rem 0">—</div>
-          <button id="updRun" class="ok" hidden>⬆ Atualizar agora</button>
+          <div class="row">
+            <button id="updRun" class="ok" hidden>⬆ Atualizar agora</button>
+            <button id="updSys" class="ghost">🐧 Atualizar o sistema</button>
+          </div>
+          <p class="muted small" style="margin:.4rem 0 0">“Atualizar o sistema” baixa as novidades do Linux (pacotes do Arch e Java). Faça com o servidor vazio.</p>
           <pre id="updLog" class="small" hidden style="max-height:260px;overflow:auto;white-space:pre-wrap;margin-top:.6rem"></pre>
         </div>
         <div class="card" id="mcpCard" hidden>

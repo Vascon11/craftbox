@@ -46,6 +46,7 @@ async function loadUpdate() {
   const info = $('#updInfo'), btn = $('#updRun');
   if (!ok) { info.textContent = '⚠ ' + (data.error || 'não consegui checar (sem internet?)'); btn.hidden = true; return; }
   const pre = data.prerelease ? ' <span class="tag">pré-release</span>' : '';
+  $('#updSys').hidden = !!data.running;
   if (data.running) { info.innerHTML = '⏳ Atualização em andamento…'; btn.hidden = true; followUpdate(); return; }
   if (data.update && !data.hasPackage) {
     info.innerHTML = `Instalada: <b>${esc(data.current)}</b> · no GitHub: <b>${esc(data.latest)}</b>${pre} — essa release não tem o pacote de atualização.`;
@@ -70,12 +71,22 @@ async function followUpdate() {
     if (r.data.running) { seenRunning = true; return; }
     if (seenRunning || /=== fim|ERRO:/.test(r.data.log || '')) {
       clearInterval(updTimer);
-      if (/✓ craftbox em/.test(r.data.log || '')) { toast('craftbox atualizado — recarregando o painel…'); setTimeout(() => location.reload(), 2500); }
+      const log = r.data.log || '';
+      if (/o pacman falhou/.test(log)) { toast('Os pacotes não atualizaram — veja o log.', 'err'); loadUpdate(); }
+      else if (/Kernel atualizado/.test(log)) { toast('Atualizado! Reinicie o computador quando puder.'); loadUpdate(); }
+      else if (/✓ craftbox em/.test(log)) { toast('Atualizado — recarregando o painel…'); setTimeout(() => location.reload(), 2500); }
       else { toast('A atualização terminou com erro — veja o log.', 'err'); loadUpdate(); }
     }
   }, 2000);
 }
 $('#updCheck').addEventListener('click', () => { $('#updInfo').textContent = 'verificando…'; loadUpdate(); });
+$('#updSys').addEventListener('click', async () => {
+  if (!await confirmDialog('Atualizar o sistema agora? Se houver versão nova do craftbox, ela entra junto. O painel reinicia no fim. Faça sem ninguém jogando.', { okText: 'Atualizar' })) return;
+  const r = await api('/api/system/update', { method: 'POST', body: '{}' });
+  if (!r.ok) return toast(r.data.error || 'falha ao iniciar', 'err');
+  $('#updSys').hidden = true; $('#updRun').hidden = true; $('#updInfo').innerHTML = '⏳ Atualizando o sistema…';
+  followUpdate();
+});
 $('#updRun').addEventListener('click', async () => {
   if (!await confirmDialog('Atualizar o craftbox agora? O painel reinicia no fim (fica fora do ar por alguns segundos). Os servidores de Minecraft continuam como estão.', { okText: 'Atualizar' })) return;
   const r = await api('/api/system/update', { method: 'POST', body: '{}' });
@@ -580,7 +591,7 @@ $('#motdIconFile')?.addEventListener('change', async (e) => {
 
 $('#motdIconPick')?.addEventListener('click', () => $('#motdIconFile').click());
 $('#motdRestart')?.addEventListener('click', async () => {
-  if (!confirm('Reiniciar o servidor agora? Quem estiver jogando é desconectado.')) return;
+  if (!await confirmDialog('Reiniciar o servidor agora? Quem estiver jogando é desconectado.', { okText: 'Reiniciar' })) return;
   const r = await api('/api/power', { method: 'POST', body: JSON.stringify({ action: 'restart' }) });
   toast(r.ok ? 'Reiniciando…' : (r.data.error || 'erro'), r.ok ? undefined : 'err');
 });
