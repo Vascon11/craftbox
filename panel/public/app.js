@@ -193,6 +193,7 @@ function applyLoaderUi(loader) {
   });
   const pc = $('#propsCard'), note = $('#pumpkinCfgNote');
   if (pc) pc.hidden = pk || noServers;
+  const mc = $('#motdCard'); if (mc) mc.hidden = pk || noServers;
   if (note) note.hidden = !pk;
   ['#btnStart', '#btnRestart', '#btnStop'].forEach(id => { const b = $(id); if (b) b.hidden = noServers; });
   const cf = $('#btnCreateFirst'); if (cf) cf.hidden = !noServers;
@@ -469,6 +470,8 @@ async function loadProps() {
   const { data } = await api('/api/properties');
   propsCache = data.properties || {};
   renderProps();
+  motdLoad();
+  powerLoad();
 }
 function renderProps() {
   const form = $('#propsForm'); if (!form) return;
@@ -479,7 +482,8 @@ function renderProps() {
   const typeOf = (k) => (entryOf(k) && entryOf(k)[2]) || 'text';
   const secOf = (k) => { for (const s of SEC_ORDER) if (s !== 'Avançado' && P_SEC[s].includes(k)) return s; return 'Avançado'; };
   const visible = (k) => !filter || k.toLowerCase().includes(filter) || labelOf(k).toLowerCase().includes(filter);
-  const shown = (k) => (k in propsCache) || ['bool', 'select'].includes(typeOf(k));
+  // o MOTD tem editor próprio: fora daqui, pra este formulário não gravar um valor velho por cima
+  const shown = (k) => k !== 'motd' && ((k in propsCache) || ['bool', 'select'].includes(typeOf(k)));
   const secSet = Object.fromEntries(SEC_ORDER.map(s => [s, new Set()]));
   COMMON.forEach(([k]) => secSet[secOf(k)].add(k));
   Object.keys(propsCache).forEach(k => secSet[secOf(k)].add(k));
@@ -527,6 +531,133 @@ $('#cfgSave').addEventListener('click', async () => {
   $('#cfgMsg').textContent = ok ? '✓ salvo — reinicie o servidor pra aplicar.' : 'erro ao salvar';
   setTimeout(() => $('#cfgMsg').textContent = '', 4000);
 });
+
+// ---- energia automática ----
+function powerShow(data) {
+  const card = $('#powerCard'); if (!card) return;
+  card.hidden = !data.supported;
+  $('#pwrSleep').checked = !!data.sleep;
+  $('#pwrMinutes').value = data.minutes || 15;
+  $('#pwrBoot').checked = !!data.autostart;
+  $('#pwrState').textContent = data.asleep ? '💤 dormindo — acorda quando alguém tentar entrar' : '';
+}
+async function powerLoad() {
+  const r = await api('/api/power-auto');
+  if (r.ok) powerShow(r.data);
+}
+$('#pwrSave')?.addEventListener('click', async () => {
+  const r = await api('/api/power-auto', { method: 'PUT', body: JSON.stringify({ sleep: $('#pwrSleep').checked, minutes: Number($('#pwrMinutes').value), autostart: $('#pwrBoot').checked }) });
+  if (r.ok) powerShow(r.data);
+  toast(r.ok ? 'Salvo.' : (r.data.error || 'erro'), r.ok ? undefined : 'err');
+});
+
+// ---- editor de MOTD ----
+const MOTD_CORES = { 0: '#000000', 1: '#0000aa', 2: '#00aa00', 3: '#00aaaa', 4: '#aa0000', 5: '#aa00aa', 6: '#ffaa00', 7: '#aaaaaa',
+  8: '#555555', 9: '#5555ff', a: '#55ff55', b: '#55ffff', c: '#ff5555', d: '#ff55ff', e: '#ffff55', f: '#ffffff' };
+const MOTD_ESTILOS = [['l', 'N', 'Negrito'], ['o', 'I', 'Itálico'], ['n', 'S', 'Sublinhado'], ['m', 'R', 'Riscado'], ['k', '?#', 'Embaralhado'], ['r', '⟲', 'Voltar ao normal']];
+const MOTD_SIMBOLOS = ['★', '❤', '❄', '☃', '⚔', '➤', '✦', '♫'];
+const MOTD_LARGURA = 270; // pixels úteis de uma linha na lista de servidores
+
+// server.properties usa o formato do Java: \n, \uXXXX e barra pra escapar
+const motdDecode = (v) => String(v || '').replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_, e) =>
+  e.length > 1 ? String.fromCharCode(parseInt(e.slice(1), 16)) : e === 'n' ? '\n' : e === 't' ? '\t' : e === 'r' ? '' : e);
+const motdEncode = (t) => t.replace(/\\/g, '\\\\').replace(/\n/g, '\\n')
+  .replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'))
+  .replace(/^ /, '\\ ');
+
+const motdLinhas = () => $('#motdText').value.split('\n').slice(0, 2);
+
+function motdRender() {
+  const view = $('#motdView'); view.innerHTML = '';
+  motdLinhas().forEach((linha) => {
+    const div = document.createElement('div');
+    let cor = null, estilos = new Set();
+    linha.split(/([&§][0-9a-fk-or])/i).forEach((parte) => {
+      const cod = /^[&§]([0-9a-fk-or])$/i.exec(parte);
+      if (cod) {
+        const k = cod[1].toLowerCase();
+        if (k in MOTD_CORES) { cor = k; estilos = new Set(); } else if (k === 'r') { cor = null; estilos = new Set(); } else estilos.add(k);
+        return;
+      }
+      if (!parte) return;
+      const s = document.createElement('span');
+      s.textContent = parte;
+      if (cor !== null) s.style.color = MOTD_CORES[cor];
+      if (estilos.has('l')) s.style.fontWeight = '700';
+      if (estilos.has('o')) s.style.fontStyle = 'italic';
+      s.style.textDecoration = [estilos.has('n') ? 'underline' : '', estilos.has('m') ? 'line-through' : ''].join(' ').trim();
+      if (estilos.has('k')) { s.className = 'motd-obf'; s.dataset.texto = parte; }
+      div.append(s);
+    });
+    view.append(div);
+  });
+}
+setInterval(() => document.querySelectorAll('.motd-obf').forEach((s) => {
+  s.textContent = [...s.dataset.texto].map((c) => c === ' ' ? c : String.fromCharCode(33 + Math.floor(Math.random() * 90))).join('');
+}), 90);
+
+function motdLoad() {
+  if (!$('#motdText')) return;
+  $('#motdText').value = motdDecode(propsCache.motd).replace(/§([0-9a-fk-or])/gi, '&$1');
+  $('#motdName').textContent = motdDecode(propsCache.motd).replace(/§./g, '').split('\n')[0].trim() || 'Servidor';
+  $('#motdMax').textContent = propsCache['max-players'] || '20';
+  motdRender();
+}
+
+function motdInsert(antes, depois = '') {
+  const t = $('#motdText'), a = t.selectionStart, b = t.selectionEnd;
+  const meio = t.value.slice(a, b);
+  t.value = t.value.slice(0, a) + antes + meio + (meio ? depois : '') + t.value.slice(b);
+  t.focus();
+  t.setSelectionRange(a + antes.length, a + antes.length + meio.length);
+  motdRender();
+}
+
+// largura aproximada da fonte padrão do Minecraft
+function motdWidth(linha) {
+  let total = 0, negrito = false;
+  const partes = linha.split(/([&§][0-9a-fk-or])/i);
+  partes.forEach((p, i) => {
+    if (i % 2) { const k = p[1].toLowerCase(); if (k === 'l') negrito = true; else if (k === 'r' || k in MOTD_CORES) negrito = false; return; }
+    for (const c of p) total += ("i!.,:;'|".includes(c) ? 2 : c === 'l' || c === '`' ? 3 : ' []"tI'.includes(c) ? 4 : 'fk<>(){}*'.includes(c) ? 5 : '@~'.includes(c) ? 7 : 6) + (negrito ? 1 : 0);
+  });
+  return total;
+}
+function motdCenter() {
+  $('#motdText').value = motdLinhas().map((l) => {
+    const limpa = l.trim();
+    return ' '.repeat(Math.max(0, Math.floor((MOTD_LARGURA - motdWidth(limpa)) / 2 / 4))) + limpa;
+  }).join('\n');
+  motdRender();
+}
+
+(() => {
+  const cores = $('#motdColors'), estilos = $('#motdStyles');
+  if (!cores) return;
+  const botao = (pai, texto, titulo, acao, classe) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: texto, title: titulo, className: classe });
+    b.onmousedown = (e) => e.preventDefault(); // não perde a seleção do texto
+    b.onclick = acao;
+    pai.append(b);
+    return b;
+  };
+  Object.entries(MOTD_CORES).forEach(([k, hex]) => { botao(cores, '', '&' + k, () => motdInsert('&' + k, '&r'), 'motd-cor').style.background = hex; });
+  MOTD_ESTILOS.forEach(([k, texto, titulo]) => botao(estilos, texto, titulo, () => motdInsert('&' + k, k === 'r' ? '' : '&r'), 'ghost sm'));
+  botao(estilos, '↔ Centralizar', 'Centraliza as duas linhas', motdCenter, 'ghost sm');
+  MOTD_SIMBOLOS.forEach((s) => botao(estilos, s, 'Inserir ' + s, () => motdInsert(s), 'ghost sm'));
+  $('#motdText').addEventListener('input', () => {
+    const t = $('#motdText');
+    if (t.value.split('\n').length > 2) t.value = motdLinhas().join('\n');
+    motdRender();
+  });
+  $('#motdSave').addEventListener('click', async () => {
+    const texto = motdLinhas().join('\n').replace(/&([0-9a-fk-or])/gi, '§$1');
+    const { ok } = await api('/api/properties', { method: 'PUT', body: JSON.stringify({ motd: motdEncode(texto) }) });
+    $('#motdMsg').textContent = ok ? '✓ salvo — reinicie o servidor pra aplicar.' : 'erro ao salvar';
+    if (ok) await loadProps();
+    setTimeout(() => $('#motdMsg').textContent = '', 4000);
+  });
+})();
 
 // ---- trocar senha do painel ----
 $('#pwSave').addEventListener('click', async () => {
@@ -1322,6 +1453,7 @@ $('#cfKeyForm').addEventListener('submit', async (e) => {
 });
 
 // ---- integrações / rede (playit / tailscale / cloudflare) ----
+let tsLoginUrl = '';
 function intgPill(on) { return `<span class="status-pill"><span class="dot ${on ? 'on' : 'idle'}"></span>${on ? 'ativo' : 'parado'}</span>`; }
 async function intgAction(name, action) { return api('/api/integrations/' + action, { method: 'POST', body: JSON.stringify({ name }) }); }
 async function loadIntegrations() { const { ok, data } = await api('/api/integrations'); if (ok) renderIntegrations(data); }
@@ -1372,13 +1504,13 @@ function renderIntegrations(d) {
     const t = d.tailscale, el = document.createElement('div'); el.className = 'intg';
     let body = '';
     if (!t.installed) body = `<div class="intg-note">Precisa instalar no sistema (root): <code>sudo dnf install tailscale && sudo systemctl enable --now tailscaled</code></div>`;
-    else if (!t.running) body = `<button class="ok sm act" data-a="start">Conectar (login)</button><div class="muted small" style="margin-top:.4rem">Se pedir permissão, rode uma vez <code>sudo tailscale up</code>.</div>`;
+    else if (!t.running) body = `<button class="ok sm act" data-a="start">Conectar (login)</button><div class="muted small" style="margin-top:.4rem">Na primeira vez aparece aqui um link pra entrar na sua conta.</div>${tsLoginUrl ? `<div class="intg-note ok" style="margin-top:.5rem"><a href="${esc(tsLoginUrl)}" target="_blank" rel="noopener"><b>Clique aqui pra fazer login no Tailscale</b></a> — depois aperte Atualizar.</div>` : ''}`;
     else body = `<div class="intg-note ok">Conectado. IP Tailscale: <code>${esc(t.ip || '?')}</code> — quem está na sua rede Tailscale entra pelos endereços abaixo (clique pra copiar).</div><div id="tsServers"></div><div class="row" style="margin-top:.6rem"><button class="danger sm act" data-a="stop">Desconectar</button></div><div class="muted small" style="margin-top:.4rem">Se o botão der erro de permissão, rode uma vez: <code>sudo tailscale set --operator=$USER</code></div>`;
     el.innerHTML = `<div class="intg-head"><div class="intg-ic"><img src="/logos/tailscale.svg" alt=""></div><div class="intg-meta"><div class="intg-title">Tailscale</div><div class="muted small">VPN privada: só quem você convidar acessa. Ótimo pra jogar entre amigos.</div></div>${intgPill(t.running)}</div><div class="intg-body">${body}</div>`;
     el.querySelectorAll('.act').forEach(b => b.onclick = async (ev) => {
       const a = ev.currentTarget.dataset.a; ev.currentTarget.disabled = true;
       const r = await intgAction('tailscale', a);
-      if (a === 'start' && r.ok && r.data.loginUrl) { window.open(r.data.loginUrl, '_blank'); toast('Abra o link pra fazer login no Tailscale.'); }
+      if (a === 'start' && r.ok && r.data.loginUrl) { tsLoginUrl = r.data.loginUrl; window.open(tsLoginUrl, '_blank'); toast('Abra o link pra fazer login no Tailscale.'); }
       else if (!r.ok) toast(r.data.error || 'erro', 'err');
       setTimeout(loadIntegrations, 900);
     });

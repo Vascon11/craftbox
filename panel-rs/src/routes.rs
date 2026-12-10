@@ -201,7 +201,7 @@ fn acts_on_server(p: &str, m: &str) -> bool {
         | "/api/modpacks/manual-upload" | "/api/backups/restore")
         || p.starts_with("/api/compat/")
         || p.starts_with("/api/convite")
-        || (write && matches!(p, "/api/properties" | "/api/backups" | "/api/content/installed"))
+        || (write && matches!(p, "/api/power-auto" | "/api/properties" | "/api/backups" | "/api/content/installed"))
 }
 
 /// Depois disso sem o RCON responder, "iniciando" vira "sem resposta".
@@ -240,7 +240,8 @@ pub(crate) fn live_state(exec: bool, cfg: &Map, s: &Srv) -> (String, Value, Opti
 
 /// Desligar: com o servidor respondendo, manda `stop` pelo RCON (o log mostra o
 /// salvamento e a JVM sai com 0); senão (subindo/travado) cai no systemctl stop.
-fn graceful_stop(exec: bool, cfg: &Map, s: &Srv) -> runner::RunResult {
+pub(crate) fn graceful_stop(exec: bool, cfg: &Map, s: &Srv) -> runner::RunResult {
+    crate::sleep::release(&s.service);
     if runner::svc_active_of(exec, cfg, &s.service) == "active" && rcon::command(cfg, s, "stop").is_ok() {
         return runner::RunResult::ok();
     }
@@ -334,6 +335,32 @@ fn route(st: &State, cfg: &Map, req: &Request, rc: &ReqCtx, cookie: &str) -> Res
             intg::maybe_start_tunnels(exec, cfg, s);
         }
         return Ok(run_json(r.code == 0, r.output()));
+    }
+    if p == "/api/power-auto" && m == "GET" {
+        return Ok(json(200, &crate::sleep::settings(cfg, s)));
+    }
+    if p == "/api/power-auto" && m == "PUT" {
+        let b = read_body(req);
+        let mut meta = ctx::read_instance_meta(&s.dir);
+        if let Some(v) = b.get("sleep") {
+            meta.insert("sleepWhenEmpty", Value::Bool(truthy(Some(v))));
+        }
+        if let Some(n) = b.get("minutes").and_then(Value::as_f64) {
+            if !(1.0..=1440.0).contains(&n) {
+                return Ok(err(400, "minutos: de 1 a 1440"));
+            }
+            meta.insert("sleepMinutes", Value::Num(n));
+        }
+        if let Some(v) = b.get("autostart") {
+            meta.insert("autostart", Value::Bool(truthy(Some(v))));
+        }
+        ctx::write_instance_meta(&s.dir, &meta);
+        // desligar o modo dormir solta a porta de quem já estava dormindo
+        if !truthy(meta.get("sleepWhenEmpty")) {
+            crate::sleep::release(&s.service);
+        }
+        audit::audit(cfg, &who, "energia", &s.name_str());
+        return Ok(json(200, &crate::sleep::settings(cfg, s)));
     }
     if p == "/api/properties" && m == "GET" {
         return Ok(json(200, &obj! { "properties" => ctx::read_props(&s.dir) }));
@@ -777,6 +804,7 @@ fn route(st: &State, cfg: &Map, req: &Request, rc: &ReqCtx, cookie: &str) -> Res
         let mut errors: Vec<Value> = Vec::new();
         for id in ctx::list_instance_ids(cfg) {
             let t = ctx::server_ctx(cfg, &id);
+            crate::sleep::release(&t.service); // "desligar tudo" vale também pra quem está dormindo
             let a = runner::svc_active_of(exec, cfg, &t.service);
             if !matches!(a.as_str(), "active" | "activating" | "deactivating" | "reloading") {
                 continue;

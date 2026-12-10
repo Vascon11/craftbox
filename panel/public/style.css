@@ -373,3 +373,15 @@ label.btn-like:hover{border-color:var(--accent)}
 #serversGrid .store-title{white-space:normal;flex:1;min-width:0;overflow-wrap:anywhere}
 #serversGrid .status-pill{flex:none}
 #serversGrid .store-foot{margin-top:auto}
+
+/* editor de MOTD */
+.motd-preview{display:flex;gap:.6rem;margin-top:.8rem;padding:.7rem;border-radius:var(--radius-sm);background:#17110c;overflow-x:auto;
+  font-family:'Minecraft','Courier New',monospace;font-size:15px;line-height:1.35;color:#aaa;text-shadow:1px 1px 0 rgba(0,0,0,.6)}
+.motd-icon{flex:0 0 52px;height:52px;display:grid;place-items:center;background:#333;font-size:26px}
+.motd-body{flex:1;min-width:300px}
+.motd-top{display:flex;justify-content:space-between;gap:1rem;color:#fff}
+.motd-players{color:#aaa;white-space:nowrap}
+.motd-lines div{white-space:pre;min-height:1.35em}
+.motd-tools{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.6rem}
+button.motd-cor{width:26px;height:26px;padding:0;border-radius:6px;border:1px solid var(--line2)}
+#motdText{width:100%;margin-top:.6rem;resize:none;font-family:monospace;white-space:pre}

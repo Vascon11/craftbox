@@ -286,6 +286,34 @@
           <h3>Configuração do Pumpkin</h3>
           <p class="muted small" style="margin-top:.6rem">Este servidor é <b>Pumpkin</b> (experimental, em Rust): ele não usa <code>server.properties</code> nem mods/plugins do Modrinth. A configuração fica em <code>pumpkin.toml</code> e <code>features.toml</code> na pasta do servidor.</p>
         </div>
+        <div class="card" id="powerCard" hidden>
+          <div class="row spread">
+            <h3>Energia automática</h3>
+            <button id="pwrSave" class="ok">Salvar</button>
+          </div>
+          <label class="small" style="display:block;margin-top:.8rem"><input type="checkbox" id="pwrSleep"> <b>Dormir quando vazio</b> depois de <input type="number" id="pwrMinutes" min="1" max="1440" style="width:5rem"> minutos sem ninguém</label>
+          <p class="muted small" style="margin:.3rem 0 0">O servidor desliga e libera o computador. Quando alguém tenta entrar ele acorda: a pessoa recebe um aviso e entra de novo cerca de 1 minuto depois.</p>
+          <label class="small" style="display:block;margin-top:.8rem"><input type="checkbox" id="pwrBoot"> <b>Ligar junto com o computador</b> (o túnel vai junto)</label>
+          <div id="pwrState" class="small" style="margin-top:.6rem"></div>
+        </div>
+        <div class="card" id="motdCard">
+          <div class="row spread">
+            <h3>Mensagem do servidor (MOTD)</h3>
+            <button id="motdSave" class="ok">Salvar</button>
+          </div>
+          <p class="muted small" style="margin-top:.6rem">É o texto que aparece na lista de Multijogador. Selecione um trecho e clique numa cor ou estilo. Vale depois de reiniciar o servidor.</p>
+          <div class="motd-preview">
+            <div class="motd-icon">⛏</div>
+            <div class="motd-body">
+              <div class="motd-top"><span id="motdName">Servidor</span><span class="motd-players">0/<span id="motdMax">20</span> ▂▄▆█</span></div>
+              <div id="motdView" class="motd-lines"></div>
+            </div>
+          </div>
+          <div id="motdColors" class="motd-tools"></div>
+          <div id="motdStyles" class="motd-tools"></div>
+          <textarea id="motdText" rows="2" spellcheck="false" placeholder="&amp;a&amp;lMeu servidor&#10;&amp;7Venha jogar!"></textarea>
+          <div id="motdMsg" class="muted small"></div>
+        </div>
         <div class="card" id="propsCard">
           <div class="row spread">
             <h3>server.properties</h3>

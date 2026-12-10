@@ -31,6 +31,7 @@ mod rcon;
 mod routes;
 mod runner;
 mod servers;
+mod sleep;
 mod stats;
 mod whitelist;
 mod zipw;
@@ -126,10 +127,8 @@ fn ensure_runtime_dir() {
     if std::env::var_os("XDG_RUNTIME_DIR").is_some() {
         return;
     }
-    let dir = format!("/run/user/{}", unsafe { libc::getuid() });
-    if std::path::Path::new(&dir).is_dir() {
-        std::env::set_var("XDG_RUNTIME_DIR", dir);
-    }
+    // sem testar se a pasta existe: no boot o painel sobe uns 2 s antes dela
+    std::env::set_var("XDG_RUNTIME_DIR", format!("/run/user/{}", unsafe { libc::getuid() }));
 }
 
 fn main() {
@@ -212,6 +211,8 @@ fn main() {
             println!("[runner] auto-start de servidores concluído");
         });
     }
+
+    sleep::spawn(st.clone());
 
     let auth_state = st.clone();
     http::set_upload_auth(move |cookie| auth::is_authed(&auth_state.cfg(), cookie));

@@ -140,6 +140,9 @@ pub fn maybe_start_tunnels(exec: bool, cfg: &Map, s: &Srv) {
                 if u_active(exec, cfg, &u) != "active" {
                     write_user_unit(&u, "craftbox — playit.gg agent", &playit_exec(&bin, &toml, &dir));
                     runner::daemon_reload(exec);
+                    if !exec {
+                        u_svc(exec, cfg, "enable", &u);
+                    }
                     u_svc(exec, cfg, "start", &u);
                 }
             }
@@ -335,6 +338,9 @@ pub fn integration_start(exec: bool, cfg: &Map, s: &Srv, name: &str) -> Result<V
             stop_legacy_unit(exec, cfg, s, "playit");
             write_user_unit(&u, "craftbox — playit.gg agent", &playit_exec(&bin, &toml, &srv_dir));
             runner::daemon_reload(exec);
+            if !exec {
+                u_svc(exec, cfg, "enable", &u);
+            }
             let r = u_svc(exec, cfg, "start", &u);
             if r.code != 0 {
                 return Err(if r.stderr.is_empty() { "falha ao iniciar playit".into() } else { r.stderr });
@@ -366,8 +372,14 @@ pub fn integration_start(exec: bool, cfg: &Map, s: &Srv, name: &str) -> Result<V
             Ok(obj! { "ok" => true })
         }
         "tailscale" => {
-            let r = ts_ctl(&["up", "--accept-routes"]);
-            let out = format!("{}{}", r.stdout, r.stderr);
+            // --timeout: sem login o `up` ficaria esperando pra sempre
+            let r = ts_ctl(&["up", "--accept-routes", "--timeout=8s"]);
+            let mut out = format!("{}{}", r.stdout, r.stderr);
+            // o link de login também fica no status do daemon
+            let st = runner::run("tailscale", &["status", "--json"], RUN_TIMEOUT);
+            if let Some(url) = json::parse(&st.stdout).ok().and_then(|j| j.get("AuthURL").and_then(|u| u.as_str().map(String::from))) {
+                out = format!("{url} {out}");
+            }
             if let Some(i) = out.find("https://login.tailscale.com/") {
                 let url: String = out[i..].chars().take_while(|c| !c.is_whitespace()).collect();
                 if url.len() > "https://login.tailscale.com/".len() {
@@ -395,6 +407,9 @@ pub fn integration_stop(exec: bool, cfg: &Map, s: &Srv, name: &str) -> Result<Va
         return Err(ts_perm_msg(&out).unwrap_or(if tail.is_empty() { "falha ao desconectar".into() } else { tail }));
     }
     let unit = intg_unit(cfg, s, name).ok_or("integração desconhecida")?;
+    if !exec {
+        u_svc(exec, cfg, "disable", &unit);
+    }
     u_svc(exec, cfg, "stop", &unit);
     Ok(obj! { "ok" => true })
 }

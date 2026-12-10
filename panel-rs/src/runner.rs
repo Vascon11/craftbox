@@ -455,6 +455,7 @@ pub fn svc_action(exec_runner: bool, cfg: &Map, action: &str, service: &str) -> 
     if !matches!(action, "start" | "stop" | "restart") {
         return Err("acao invalida".into());
     }
+    crate::sleep::release(service); // o porteiro solta a porta do jogo antes
     if exec_runner {
         return Ok(unit_action(cfg, action, service));
     }
@@ -489,6 +490,7 @@ pub fn svc_action(exec_runner: bool, cfg: &Map, action: &str, service: &str) -> 
 /// `force` = SIGKILL direto (perde o que não foi salvo), pra quando a máquina
 /// está travada em swap e o servidor nem responde ao SIGTERM.
 pub fn svc_stop_nowait(exec_runner: bool, cfg: &Map, service: &str, force: bool) -> RunResult {
+    crate::sleep::release(service);
     if exec_runner {
         let (pid, _) = run_info(cfg, service);
         if pid == 0.0 || !proc_alive(pid) {
